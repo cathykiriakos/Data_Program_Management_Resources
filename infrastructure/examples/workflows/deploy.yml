@@ -7,6 +7,9 @@
 #   plus the login your state backend needs (Azure: ARM_CLIENT_ID, ARM_TENANT_ID, ARM_SUBSCRIPTION_ID)
 # GitHub environments: "<env>-plan" holds a read-only identity, "<env>" holds the deploy
 # identity and the required reviewers (DE Lead for Minor changes, CAB for Major).
+# "snowflake-account" deploys the shared tags and masking policies: run it before the first
+# dev deploy. It needs its own pair of GitHub environments and its own state key in
+# TF_BACKEND_CONFIG. With more than one Snowflake account, add one option per account.
 name: data-standards-deploy
 
 on:
@@ -17,7 +20,7 @@ on:
     inputs:
       environment:
         type: choice
-        options: [dev, staging, prod]
+        options: [dev, staging, prod, snowflake-account]
 
 permissions:
   contents: read
@@ -27,8 +30,9 @@ concurrency:
   group: data-standards-${{ inputs.environment || 'dev' }}
 
 env:
-  TARGET: ${{ inputs.environment || 'dev' }}
-  STACK: infrastructure/stacks/platform
+  STACK: infrastructure/stacks/${{ inputs.environment == 'snowflake-account' && 'snowflake_account' || 'platform' }}
+  PLAN_ARGS: ${{ inputs.environment != 'snowflake-account' && format('-var environment={0}', inputs.environment || 'dev') || '' }}
+  GATE_ENVIRONMENT: ${{ inputs.environment == 'snowflake-account' && 'prod' || inputs.environment || 'dev' }}
   ARM_USE_OIDC: "true"
   SNOWFLAKE_AUTHENTICATOR: WORKLOAD_IDENTITY
   SNOWFLAKE_WORKLOAD_IDENTITY_PROVIDER: OIDC
@@ -67,10 +71,10 @@ jobs:
           curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=snowflakecomputing.com" | jq -r .value > "$SNOWFLAKE_TOKEN_FILE_PATH"
       - run: terraform -chdir=$STACK init -input=false ${{ vars.TF_BACKEND_CONFIG }}
-      - run: terraform -chdir=$STACK plan -input=false -var environment=$TARGET -out=plan.tfplan
+      - run: terraform -chdir=$STACK plan -input=false $PLAN_ARGS -out=plan.tfplan
       - run: terraform -chdir=$STACK show -json plan.tfplan > plan.json
       - name: Policy gate
-        run: python tools/plan_policy.py --plan plan.json --environment "$TARGET" --evidence evidence.json
+        run: python tools/plan_policy.py --plan plan.json --environment "$GATE_ENVIRONMENT" --evidence evidence.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

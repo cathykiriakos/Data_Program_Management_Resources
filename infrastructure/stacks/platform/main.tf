@@ -57,11 +57,10 @@ module "snowflake" {
   source = "../../modules/snowflake"
   count  = contains(module.standards.platforms, "snowflake") ? 1 : 0
 
-  standards     = module.standards.standards
-  environment   = module.standards.environment
-  containers    = module.standards.containers
-  warehouses    = module.standards.warehouses
-  governed_tags = module.standards.governed_tags
+  standards   = module.standards.standards
+  environment = module.standards.environment
+  containers  = module.standards.containers
+  warehouses  = module.standards.warehouses
 }
 
 module "databricks" {

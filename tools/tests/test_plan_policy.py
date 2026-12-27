@@ -130,6 +130,44 @@ def test_missing_tag_is_caught(kind):
     assert [v.rule for v in run(plan)] == ["DS-06"]
 
 
+@pytest.mark.parametrize(
+    ("address", "unknown"),
+    [
+        (GRANT, {"account_role_name": True}),
+        (GRANT, {"privileges": True}),
+        (GRANT, {"privileges": [False, True]}),
+        ("databricks_grants.g", {"grant": True}),
+        ("databricks_grants.g", {"grant": [{"principal": True, "privileges": [False]}]}),
+        ("databricks_grants.g", {"grant": [{"privileges": [True]}]}),
+    ],
+)
+def test_unknown_grant_is_blocked(address, unknown):
+    plan = compliant()
+    target = next(c for c in plan["resource_changes"] if c["address"] == address)
+    target["change"]["after_unknown"] = unknown
+    assert [v.rule for v in run(plan)] == ["DS-07"]
+
+
+def test_known_grant_with_unknown_id_is_clean():
+    plan = compliant()
+    for c in plan["resource_changes"]:
+        if "grant" in c["type"]:
+            c["change"]["after_unknown"] = {"id": True, "privileges": [False], "grant": [{"privileges": [False]}]}
+    assert run(plan) == []
+
+
+def test_unknown_single_grant_is_blocked():
+    grant = change("databricks_grant", "g", {"privileges": ["SELECT"]}, unknown={"principal": True})
+    assert [v.rule for v in run(add(grant))] == ["DS-07"]
+
+
+def test_shared_database_keeps_its_own_retention_in_every_environment():
+    gov = change("snowflake_database", "gov", {"name": "GOVERNANCE", "comment": "x", "data_retention_time_in_days": 90})
+    assert run({"resource_changes": [gov]}, env="dev") == []
+    gov["change"]["after"]["data_retention_time_in_days"] = 1
+    assert [v.rule for v in run({"resource_changes": [gov]}, env="dev")] == ["DS-05"]
+
+
 def waiver(**fields) -> dict:
     base = {
         "id": "EXC-1",

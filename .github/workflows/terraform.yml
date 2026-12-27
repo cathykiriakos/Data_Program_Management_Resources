@@ -30,13 +30,16 @@ jobs:
       - run: terraform fmt -check -recursive infrastructure
       - name: Validate and test
         run: |
-          for root in modules/standards stacks/vocabulary stacks/platform; do
+          for root in modules/standards stacks/vocabulary stacks/snowflake_account stacks/platform; do
             terraform -chdir=infrastructure/$root init -input=false
             terraform -chdir=infrastructure/$root validate
             terraform -chdir=infrastructure/$root test
           done
-      - name: Policy gate on a mocked production plan
+      - name: Policy gate on mocked plans
         run: |
+          terraform -chdir=infrastructure/stacks/snowflake_account test -json -verbose \
+            | python tools/mock_plan.py account_matches_standards > account.json
+          python tools/plan_policy.py --plan account.json --environment prod
           terraform -chdir=infrastructure/stacks/platform test -json -verbose \
             | python tools/mock_plan.py prod_matches_standards > plan.json
           python tools/plan_policy.py --plan plan.json --environment prod

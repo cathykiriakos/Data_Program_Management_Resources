@@ -93,7 +93,7 @@ The full list is in `REFRESH_LEDGER.md`.
 | Deploy and drift pipelines to copy | `infrastructure/examples/workflows/` |
 | CI for the Terraform code | `.github/workflows/terraform.yml` |
 
-**Verified:** formatting, validation of both stacks, 8 Terraform tests, 144 Python tests, and the gate on a mocked production plan of 102 resources.
+**Verified:** formatting, validation of both stacks, 8 Terraform tests, 144 Python tests, and the gate on a mocked production plan of 102 resources. These are the counts at the time of the assessment. Review fixes made afterwards added a Snowflake account stack and more tests.
 
 **Not verified:** a real apply on Snowflake or Databricks, the SQL mask functions, and the deploy and drift pipelines running in GitHub. These need accounts.
 

@@ -31,3 +31,9 @@ run "rejects_public_reader" {
   variables { config_file = "tests/fixtures/public_reader/dev.yaml" }
   expect_failures = [output.standards]
 }
+
+run "rejects_warehouse_nobody_can_use" {
+  command = plan
+  variables { config_file = "tests/fixtures/idle_warehouse/dev.yaml" }
+  expect_failures = [output.standards]
+}

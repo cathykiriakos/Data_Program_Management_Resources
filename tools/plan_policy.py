@@ -119,11 +119,12 @@ def warehouses(plan: Plan) -> Found:
 
 
 def retention(plan: Plan) -> Found:
-    expected = plan.std["retention_days"][plan.env]
     for r in plan.of("snowflake_database"):
+        shared = (r.after.get("name") or "").upper() in plan.std["naming"]["platform_databases"]
+        expected = plan.std["snowflake_governance"]["retention_days"] if shared else plan.std["retention_days"][plan.env]
         actual = r.after.get("data_retention_time_in_days")
         if actual != expected:
-            yield r.address, f"retention must be {expected} days in {plan.env}, got {actual}"
+            yield r.address, f"retention must be {expected} days, got {actual}"
 
 
 def required_tags(plan: Plan) -> Found:
@@ -146,6 +147,22 @@ def required_tags(plan: Plan) -> Found:
             yield r.address, f"missing required tags: {', '.join(missing)}"
 
 
+GRANT_FIELDS = {
+    "snowflake": ("account_role_name", "parent_role_name", "privileges", "all_privileges", "with_grant_option", "user_name"),
+    "databricks_grant": ("principal", "privileges"),
+    "databricks_grants": ("grant",),
+}
+
+
+def has_unknown(value: object) -> bool:
+    """True when any part of an after_unknown value is only known after apply."""
+    if isinstance(value, dict):
+        return any(has_unknown(v) for v in value.values())
+    if isinstance(value, list):
+        return any(has_unknown(v) for v in value)
+    return value is True
+
+
 def grants(plan: Plan) -> Found:
     principals = {p.upper() for p in plan.std["grants"]["forbidden_principals"]}
     privileges = {p.upper() for p in plan.std["grants"]["forbidden_privileges"]}
@@ -157,6 +174,12 @@ def grants(plan: Plan) -> Found:
             yield address, f"privilege {privilege} is not allowed"
 
     for r in plan.live:
+        # A value the gate cannot read could turn out to be PUBLIC, so it blocks.
+        kind = "snowflake" if r.type.startswith("snowflake_grant_") else r.type
+        for field in GRANT_FIELDS.get(kind, ()):
+            if has_unknown(r.unknown.get(field)):
+                yield r.address, f"{field} is not known at plan time, so the grant cannot be checked"
+
         if r.type.startswith("snowflake_grant_"):
             principal = r.after.get("account_role_name") or r.after.get("parent_role_name")
             yield from check(r.address, principal, r.after.get("privileges") or [])
