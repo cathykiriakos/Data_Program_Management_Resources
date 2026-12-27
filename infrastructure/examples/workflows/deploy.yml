@@ -8,7 +8,9 @@
 # GitHub environments: "<env>-plan" holds a read-only identity, "<env>" holds the deploy
 # identity and the required reviewers (DE Lead for Minor changes, CAB for Major).
 # "snowflake-account" deploys the shared tags and masking policies: run it before the first
-# dev deploy. It needs its own pair of GitHub environments and its own state key in
+# dev deploy, and again before dev whenever a merge changes standards/data_standards.yaml or
+# modules/snowflake_account. A push to main deploys dev only. The nightly drift run opens a
+# ticket if this step is forgotten. It needs its own pair of GitHub environments and its own state key in
 # TF_BACKEND_CONFIG. With more than one Snowflake account, add one option per account.
 name: data-standards-deploy
 

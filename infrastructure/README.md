@@ -48,4 +48,31 @@ To see the gate block something, set `auto_suspend: 900` in `config/prod.yaml` a
 8. In Databricks, give writer groups the Assigner role on the `pii_type` tag policy, and give compute users permission to use the cluster policy. The modules do not do this yet.
 9. Apply `stacks/platform` to dev, then staging, then prod, using `examples/workflows/deploy.yml`.
 
+## Later deployments
+
+A merge to `main` deploys dev only. If it changes `standards/data_standards.yaml` or `modules/snowflake_account`, deploy in this order: `stacks/vocabulary` (Databricks tags), then `stacks/snowflake_account`, then `stacks/platform` for each environment. Otherwise the new rule is in Git but the live tags and masking policies are still the old ones.
+
+## Upgrading from version 1.0
+
+Version 1.0 kept the shared Snowflake objects in the platform state. If you applied it, move them before you apply anything, once per Snowflake account. This changes state only, not Snowflake. Run it with the backend of the environment that owns the objects.
+
+```bash
+terraform -chdir=infrastructure/stacks/platform state pull > platform.tfstate
+terraform -chdir=infrastructure/stacks/snowflake_account state pull > account.tfstate
+cp platform.tfstate platform.backup.tfstate
+
+for r in snowflake_database.governance snowflake_schema.governance snowflake_account_role.pii_reader \
+         snowflake_masking_policy.pii snowflake_tag.standard snowflake_tag.pii_type; do
+  terraform state mv -state=platform.tfstate -state-out=account.tfstate \
+    "module.snowflake[0].$r" "module.snowflake_account.$r"
+done
+
+terraform -chdir=infrastructure/stacks/snowflake_account state push "$PWD/account.tfstate"
+terraform -chdir=infrastructure/stacks/platform state push "$PWD/platform.tfstate"
+```
+
+Then plan both stacks. Neither plan may delete anything. State files can hold sensitive values, so delete the local copies afterwards.
+
+## One platform only
+
 To use one platform only, change `platforms:` in the config file.

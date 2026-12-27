@@ -15,4 +15,10 @@ run "account_matches_standards" {
     condition     = contains(module.standards.standards.naming.platform_databases, module.standards.standards.snowflake_governance.database)
     error_message = "The governance database must be listed in naming.platform_databases."
   }
+  assert {
+    condition = toset(module.snowflake_account.tagger_privileges) == toset([
+      "PII_TAGGERS > DATABASE > USAGE", "PII_TAGGERS > SCHEMA > USAGE", "PII_TAGGERS > TAG > APPLY",
+    ])
+    error_message = "The tagger role needs exactly USAGE on the database and schema, and APPLY on the tag."
+  }
 }
