@@ -1,0 +1,26 @@
+# Environment config: what exists in dev. Rules live in standards/data_standards.yaml.
+environment: dev
+platforms: [snowflake, databricks]
+
+warehouses:
+  TRANSFORM: {size: XSMALL, auto_suspend: 120, monthly_credits: 20, domain: OPERATIONS, owner: data-engineering, cost_center: CC-1042, project: core-platform, description: "dbt and pipeline transformations"}
+  BI: {size: XSMALL, auto_suspend: 60, monthly_credits: 20, domain: OPERATIONS, owner: bi-coe, cost_center: CC-1043, project: core-platform, description: "Dashboard and report queries"}
+
+domains:
+  FINANCE:
+    owner: finance-data-engineering
+    cost_center: CC-2001
+    project: finance-analytics
+    layers:
+      SILVER:
+        classification: RESTRICTED
+        description: "Cleansed finance data. Holds PII, masked by policy."
+        schemas: {erp_cleansed: "Conformed ERP ledger data"}
+        writers: [finance_pipeline]
+        readers: [finance_engineers]
+      GOLD:
+        classification: CONFIDENTIAL
+        description: "Certified finance data products"
+        schemas: {finance: "Revenue facts and customer dimensions"}
+        writers: [finance_pipeline]
+        readers: [finance_analysts, bi_service]

@@ -1,0 +1,72 @@
+# Copy to .github/workflows/ in the platform repo. Nightly control DE-01.
+# Uses the same variables and read-only "<env>-plan" identity as deploy.yml.
+name: data-standards-drift
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+env:
+  STACK: infrastructure/stacks/platform
+  ARM_USE_OIDC: "true"
+  SNOWFLAKE_AUTHENTICATOR: WORKLOAD_IDENTITY
+  SNOWFLAKE_WORKLOAD_IDENTITY_PROVIDER: OIDC
+  SNOWFLAKE_TOKEN_FILE_PATH: /tmp/snowflake.jwt
+  DATABRICKS_AUTH_TYPE: github-oidc
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, staging, prod]
+    environment: ${{ matrix.environment }}-plan
+    env:
+      ARM_CLIENT_ID: ${{ vars.ARM_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.ARM_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.ARM_SUBSCRIPTION_ID }}
+      SNOWFLAKE_ORGANIZATION_NAME: ${{ vars.SNOWFLAKE_ORGANIZATION_NAME }}
+      SNOWFLAKE_ACCOUNT_NAME: ${{ vars.SNOWFLAKE_ACCOUNT_NAME }}
+      SNOWFLAKE_USER: ${{ vars.SNOWFLAKE_USER }}
+      SNOWFLAKE_ROLE: ${{ vars.SNOWFLAKE_ROLE }}
+      SNOWFLAKE_WAREHOUSE: ${{ vars.SNOWFLAKE_WAREHOUSE }}
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with: {terraform_version: "1.17.3", terraform_wrapper: false}
+      - name: Get a Snowflake identity token
+        run: |
+          curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=snowflakecomputing.com" | jq -r .value > "$SNOWFLAKE_TOKEN_FILE_PATH"
+      - run: terraform -chdir=$STACK init -input=false ${{ vars.TF_BACKEND_CONFIG }}
+      - name: Compare live state with code
+        id: plan
+        run: |
+          # 0 = no change, 1 = error, 2 = drift. Read Terraform's own code, never a pipe's.
+          code=0
+          terraform -chdir=$STACK plan -input=false -lock=false -detailed-exitcode \
+            -var environment=${{ matrix.environment }} > plan.txt 2>&1 || code=$?
+          cat plan.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -ne 1 ]
+      - name: Open a P2 drift ticket
+        if: steps.plan.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Drift in ${{ matrix.environment }}: $(date -u +%F)" \
+            --body "Live objects differ from code. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          exit 1

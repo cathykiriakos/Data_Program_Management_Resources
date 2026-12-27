@@ -186,7 +186,7 @@ All clusters must be governed by a **Cluster Policy** — no unconstrained clust
 {
   "spark_version": {
     "type": "allowlist",
-    "values": ["14.3.x-scala2.12", "15.4.x-scala2.12"],
+    "values": ["15.4.x-scala2.12", "17.3.x-scala2.13"],
     "defaultValue": "15.4.x-scala2.12"
   },
   "node_type_id": {

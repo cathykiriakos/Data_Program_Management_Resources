@@ -364,7 +364,7 @@ PR reviewed by DE Lead
         │
         ▼
 Merge to main branch (auto-triggers)
-  ├── Deploy to staging (terraform apply --target=staging)
+  ├── Deploy to staging (terraform apply of the saved staging plan)
   ├── Integration tests run
   └── Data quality gate passes
         │
@@ -375,7 +375,7 @@ Change ticket created (for Minor/Major)
 CAB approval (Major changes only)
         │
         ▼
-Deploy to production (terraform apply --target=prod)
+Deploy to production (terraform apply of the saved prod plan)
         │
         ▼
 Post-deployment validation

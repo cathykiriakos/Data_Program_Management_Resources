@@ -1840,7 +1840,7 @@ jobs:
             --env prod
 
       - name: Upload health report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         if: always()
         with:
           name: vendor-health-report-${{ github.run_id }}

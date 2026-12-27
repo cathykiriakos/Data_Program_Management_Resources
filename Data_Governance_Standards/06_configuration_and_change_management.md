@@ -434,6 +434,8 @@ CREATE OR REPLACE ROW ACCESS POLICY governance.policies.finance_domain_access
 
 ### 6.3 Python Config Deployer
 
+> **Use Terraform for tags and masking policies (2026-12).** `infrastructure/` now manages these objects, with a plan to review and drift detection. See `07_DE_Data_Standards_as_Code.md`. Do not run this script against the same tags: two owners will overwrite each other, and `CREATE OR REPLACE TAG` recreates the tag rather than altering it. The password login below also needs replacing, because Snowflake has been phasing out single-factor passwords for service users during 2026.
+
 ```python
 # deploy_governance_config.py
 import yaml, json, logging, argparse, os
@@ -559,6 +561,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Deploy to DEV
         run: |
           python deploy_governance_config.py \
@@ -569,6 +572,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production   # Manual approval gate required in GitHub
     steps:
+      - uses: actions/checkout@v4
       - name: Deploy to PROD
         run: |
           python deploy_governance_config.py \
