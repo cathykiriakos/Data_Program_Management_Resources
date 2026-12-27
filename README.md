@@ -3,7 +3,7 @@
 
 > **Platform Stack:** Snowflake · Databricks · Collibra · dbt · MLflow  
 > **Frameworks:** DAMA DMBOK · DCAM · Three Lines of Defense  
-> **Version:** 1.1 | **Last Updated:** 2026-11  
+> **Version:** 1.2 | **Last Updated:** 2026-12  
 > **Classification:** Internal — Program Reference
 
 ---
@@ -174,9 +174,10 @@ COLLIBRA (System of Record for Governance)
 | 02 | `02_DE_Program_Establishment.md` | 1.0 | Ground-up build strategy, team RACI, phased rollout, maturity model, roadmap |
 | 03 | `03_DE_Standards.md` | 1.0 | Binding naming conventions, object creation, code, pipeline, access, cost standards |
 | 04 | `04_DE_Auditing_Guide.md` | 1.0 | 1LOD self-assessment controls + 2LOD independent audit procedures, evidence requirements |
-| 05 | `05_DE_Config_Change_Management.md` | 1.0 | Config-first architecture, Terraform, CI/CD, change classification tiers, CAB templates |
+| 05 | `05_DE_Config_Change_Management.md` | 1.1 | Config-first architecture, Terraform, CI/CD, change classification tiers, CAB templates |
 | 06 | `06_DE_KPIs_and_Benchmarking.md` | 1.0 | Full KPI registry, scorecard, Python collector (Snowflake + Databricks API + Git). Lives in `KPIs_and_Benchmarking/` |
-| — | `DE_README.md` | 1.0 | Domain-level README and document index |
+| 07 | `07_DE_Data_Standards_as_Code.md` | 1.0 | Enforcing naming, tagging, masking, access, and cost standards with Terraform on Snowflake and Databricks. Working code in `infrastructure/`, indexed in `infrastructure/README.md` |
+| — | `DE_README.md` | 1.1 | Domain-level README and document index |
 
 ### 3.3 Business Intelligence (`Business_Intelligence_Standards/`)
 
@@ -263,7 +264,7 @@ Every domain follows a consistent six-to-seven document structure. This is inten
 | `06` | KPIs & Benchmarking | KPI registry, scorecard template, Python collector, benchmarks | CDO, Program leads |
 | `07` | Ground-Up Strategy | CDO vision, roadmap, federated model (Governance only) | CDO, Executives |
 
-**Numbering exceptions.** Data Governance uses `05` for KPIs, `06` for configuration and change management, and `07` for ground-up strategy. The DE, BI, and ML KPI documents are numbered `06` and sit together in `KPIs_and_Benchmarking/`. The Data Quality series is a set of implementation guides numbered `06` to `08` and has no `01` to `05` documents. Newer pillars follow the table above.
+**Numbering exceptions.** Data Governance uses `05` for KPIs, `06` for configuration and change management, and `07` for ground-up strategy. Data Engineering uses `07` for data standards as code. The DE, BI, and ML KPI documents are numbered `06` and sit together in `KPIs_and_Benchmarking/`. The Data Quality series is a set of implementation guides numbered `06` to `08` and has no `01` to `05` documents. Newer pillars follow the table above.
 
 ---
 
@@ -434,7 +435,7 @@ All documents in this library are versioned and reviewed on the following schedu
 | Domain | Documents | Status | Latest Version |
 |---|---|---|---|
 | Data Governance | 7 documents + domain README | ✅ Active | 2.0 |
-| Data Engineering | 5 documents + KPI document + domain README | ✅ Active | 1.0 |
+| Data Engineering | 6 documents + KPI document + domain README, Terraform reference code | ✅ Active | 1.1 |
 | Business Intelligence | 5 documents + KPI document + domain README | ✅ Active | 1.0 |
 | Machine Learning | 5 documents + KPI document + domain README | ✅ Active | 1.0 |
 | Data Quality | 3 documents + domain README | ✅ Active | 1.0 |
@@ -459,11 +460,13 @@ All documents in this library are versioned and reviewed on the following schedu
 | Library structure repair: folder names, KPI numbering, index, `DQ_README.md` | All | ✅ 2026-11 |
 | Agentic AI Standards pillar with templates, linters, and workshop kit | Agentic AI | ✅ 2026-11 |
 | Addendum fact refresh and mechanical tool-name and version sweeps | Cross-domain | ✅ 2026-11 |
+| Data standards as code: guide, Terraform modules, and plan policy gate | Data Engineering | ✅ 2026-12 |
 
 ### 10.2 Planned
 
 | Item | Domain | Notes |
 |---|---|---|
+| Reconcile naming, layers, environments, and classification tiers between the DE and Governance standards | Cross-domain | Governance Council decision; see `07_DE_Data_Standards_as_Code.md` section 14 |
 | Judgment-dependent refresh of ML, BI, DE, and semantic layer documents | All | Tracked item by item in `REFRESH_LEDGER.md` |
 | Notification clock review and an AI incident category in the incident playbook and RACI | Cross-domain | Needs legal verification before any change |
 | DCAM and DMBOK edition check for the frameworks line | All | Verify current editions |

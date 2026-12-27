@@ -953,6 +953,8 @@ adversarial_testing:
 
 #### 3.4.3 SR 11-7 Model Risk Management — Agentic Extension
 
+> **Superseded (2026-12).** The Federal Reserve replaced SR 11-7 with SR 26-2 on 17 April 2026, and the OCC issued the same guidance as Bulletin 2026-13. The mapping below follows the 2011 text and every SR 11-7 reference in this document should be read with that in mind. Remap against SR 26-2 before using it in an audit. The agencies have said they plan a request for information that covers generative and agentic AI. Source: https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm
+
 | SR 11-7 Requirement | Agentic AI Implementation | AIUC-1 Mapping |
 |---------------------|--------------------------|-----------------|
 | Model development documentation | Agent design doc + YAML config in Collibra | E017 |
@@ -1450,7 +1452,7 @@ H2: MULTI-AGENT + OPTIMIZATION
 | Five Eyes cyber agencies | Careful Adoption of Agentic AI Services (1 May 2026) | Joint agentic AI guidance; see section 1.4 |
 | NIST | AI Agent Standards Initiative | Agent identity and security work in progress; see section 1.4 |
 | Internal | Agentic AI Landscape Snapshot and Sources Ledger | Dated facts and primary URLs for this section: `Agentic_AI_Standards/LANDSCAPE_SNAPSHOT.md`, `Agentic_AI_Standards/SOURCES.md` |
-| Federal Reserve | SR 11-7 (2011) | Model risk management for financial institutions |
+| Federal Reserve | SR 26-2 (2026), supersedes SR 11-7 (2011) | Model risk management for financial institutions; mapping in section 3.4.3 still follows SR 11-7 |
 | Basel Committee | BCBS 239 (2013) | Risk data aggregation and lineage |
 | HHS | HIPAA Security Rule (45 CFR 164) | PHI handling by AI agents |
 | Congress | SOX Section 802 (2002) | Audit trail retention |

@@ -1,0 +1,11 @@
+# Time-boxed exceptions to waivable rules (03_DE_Standards.md section 10).
+# The gate rejects a waiver that is expired, lacks two different approvers, or targets a non-waivable rule.
+# Example:
+#   - id: EXC-2026-001
+#     rule: DS-04
+#     address: module.snowflake[0].snowflake_warehouse.this["ML"]
+#     reason: "Quarter-end model refresh needs a longer suspend window"
+#     compensating_control: "Resource monitor lowered to 200 credits"
+#     approved_by: ["de-lead", "dg-lead"]
+#     expires: 2027-01-31
+waivers: []

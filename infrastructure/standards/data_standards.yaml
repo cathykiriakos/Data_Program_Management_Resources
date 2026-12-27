@@ -1,0 +1,80 @@
+# Single source of truth for data standards enforced as code.
+# Terraform (modules/standards) and the plan gate (tools/plan_policy.py) both read this file.
+# Changing a value here changes the rule on both platforms, so treat edits as a Major change.
+version: 1
+
+naming:
+  # Database / catalog: {ENV}_{DOMAIN}_{LAYER}   (03_DE_Standards.md section 1.1)
+  # Warehouse:          {WORKLOAD}_{ENV}_WH      (03_DE_Standards.md section 1.6)
+  environments: {dev: DEV, staging: STG, prod: PROD}
+  domains: [FINANCE, SALES, HR, CUSTOMER, OPERATIONS, RISK, PRODUCT]
+  layers: [BRONZE, SILVER, GOLD]
+  warehouse_workloads: [LOAD, TRANSFORM, BI, ML]
+  platform_databases: [GOVERNANCE]      # shared objects exempt from the domain pattern
+  schema_pattern: "^[a-z][a-z0-9_]{0,127}$"
+
+classification:
+  # Low to high. The governance standard lists four tiers and the DE and BI standards list five.
+  # Drop TOP_SECRET here if the Governance Council settles on four.
+  tiers: [PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED, TOP_SECRET]
+
+# Set on columns only, and only on columns that hold PII: any value triggers masking.
+pii_types: [PII_NAME, PII_EMAIL, PII_PHONE, PII_ADDRESS, PII_SSN, PII_DOB, PII_FINANCIAL, PII_HEALTH, PII_BIOMETRIC]
+
+# Every database, catalog and warehouse must carry all of these.
+required_tags: [data_classification, domain, owner, environment, cost_center, project, managed_by]
+
+retention_days: {dev: 1, staging: 7, prod: 90}   # Snowflake Time Travel; above 1 needs Enterprise Edition
+
+masking:
+  reader_group: pii_readers             # sees clear text on both platforms
+  snowflake:                            # one policy per data type; Snowflake matches on type
+    STRING: "'***MASKED***'"
+    NUMBER: "NULL"
+    DATE: "NULL"
+    TIMESTAMP_NTZ: "NULL"
+  databricks:                           # functions are created by sql/databricks_mask_functions.sql
+    mask_string: [PII_NAME, PII_EMAIL, PII_PHONE, PII_ADDRESS, PII_SSN, PII_FINANCIAL, PII_HEALTH, PII_BIOMETRIC]
+    mask_date: [PII_DOB]
+
+warehouse:
+  max_auto_suspend_seconds: 300
+  allowed_sizes:
+    dev: [XSMALL]
+    staging: [XSMALL, SMALL]
+    prod: [XSMALL, SMALL, MEDIUM, LARGE, XLARGE]
+  notify_percent: [75]
+  suspend_percent: 100
+
+cluster_policy:
+  max_autotermination_minutes: 60
+  default_autotermination_minutes: 30
+  max_workers: {dev: 2, staging: 8, prod: 20}
+  spark_versions: ["17.3.x-scala2.13", "16.4.x-scala2.12"]   # LTS only; first entry is the default
+
+grants:
+  forbidden_principals: [PUBLIC, account users]
+  forbidden_privileges: [ALL, ALL PRIVILEGES, ALL_PRIVILEGES, OWNERSHIP, MANAGE]
+
+# Used by tools/plan_policy.py. waivable: false mirrors 03_DE_Standards.md section 10.2.
+rules:
+  DS-01: {title: "Database and catalog names follow the standard", waivable: true}
+  DS-02: {title: "Snowflake schemas use managed access", waivable: true}
+  DS-03: {title: "Containers carry a business description", waivable: true}
+  DS-04: {title: "Warehouses are named, sized, suspended and budgeted", waivable: true}
+  DS-05: {title: "Time Travel matches the environment", waivable: true}
+  DS-06: {title: "Required tags are present", waivable: false}
+  DS-07: {title: "No broad or over-privileged grants", waivable: true}
+  DS-08: {title: "No password-based service users", waivable: false}
+  DS-09: {title: "Protected objects are not destroyed or replaced", waivable: true}
+  DS-10: {title: "Cluster policies cap idle time", waivable: true}
+
+protected_resource_types:
+  - snowflake_database
+  - snowflake_schema
+  - snowflake_tag
+  - snowflake_masking_policy
+  - databricks_catalog
+  - databricks_schema
+  - databricks_tag_policy
+  - databricks_policy_info

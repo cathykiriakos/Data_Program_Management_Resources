@@ -3,7 +3,7 @@
 
 **Document Owner:** Chief Data Office  
 **Domain:** Data Engineering  
-**Version:** 1.0  
+**Version:** 1.1 | **Last Updated:** 2026-12  
 **Classification:** Internal — Program Standard
 
 ---
@@ -332,7 +332,7 @@ variable "domain" {
 variable "warehouse_sizes" {
   type = map(string)
   default = {
-    dev     = "X-SMALL"
+    dev     = "XSMALL"
     staging = "SMALL"
     prod    = "LARGE"
   }
@@ -340,22 +340,23 @@ variable "warehouse_sizes" {
 
 # main.tf
 resource "snowflake_warehouse" "transform_wh" {
-  name           = "${upper(var.environment)}_${upper(var.domain)}_TRANSFORM_WH"
+  name           = "TRANSFORM_${upper(var.environment)}_WH"   # {WORKLOAD}_{ENV}_WH, see 03_DE_Standards.md 1.6
   warehouse_size = var.warehouse_sizes[var.environment]
   auto_suspend   = var.environment == "prod" ? 120 : 60
   auto_resume    = true
   max_cluster_count = var.environment == "prod" ? 3 : 1
-  
-  tag {
-    name  = "environment"
-    value = var.environment
-  }
-  tag {
-    name  = "managed_by"
-    value = "terraform"
-  }
+}
+
+# Provider v2 has no tag block on warehouses. Tags are separate resources.
+resource "snowflake_tag_association" "transform_wh_environment" {
+  object_identifiers = [snowflake_warehouse.transform_wh.fully_qualified_name]
+  object_type        = "WAREHOUSE"
+  tag_id             = "\"GOVERNANCE\".\"TAGS\".\"ENVIRONMENT\""
+  tag_value          = var.environment
 }
 ```
+
+For the full config-driven version of this pattern, see `07_DE_Data_Standards_as_Code.md`.
 
 ### 3.2 Databricks — Terraform Parameterization
 
@@ -540,61 +541,38 @@ For production incidents requiring an immediate fix:
 # backend.tf — always use remote state; never local
 terraform {
   backend "s3" {
-    bucket         = "company-terraform-state"
-    key            = "data-platform/${var.environment}/terraform.tfstate"
-    region         = "us-east-1"
-    encrypt        = true
-    dynamodb_table = "terraform-state-lock"    # Prevents concurrent applies
+    encrypt      = true
+    use_lockfile = true    # Prevents concurrent applies. Replaces the deprecated dynamodb_table
   }
 }
+
+# environments/prod/backend.hcl, passed with: terraform init -backend-config=environments/prod/backend.hcl
+# Backend blocks cannot read variables, so the environment-specific values live here.
+#   bucket = "company-terraform-state"
+#   key    = "data-platform/prod/terraform.tfstate"
+#   region = "us-east-1"
 ```
 
 ### 5.2 Drift Detection Workflow
 
+The working workflow is `infrastructure/examples/workflows/drift.yml`. The step that matters:
+
 ```yaml
-# .github/workflows/drift_detection.yml
-name: Terraform Drift Detection
-
-on:
-  schedule:
-    - cron: '0 6 * * *'    # Run at 6 AM UTC daily
-
-jobs:
-  detect-drift:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        environment: [dev, staging, prod]
-        
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v2
-        with:
-          role-to-assume: ${{ secrets[format('AWS_ROLE_{0}', matrix.environment)] }}
-          
-      - name: Terraform Init
-        run: terraform init -backend-config="environments/${{ matrix.environment }}/backend.hcl"
-        
-      - name: Terraform Plan (Drift Check)
+      - name: Compare live state with code
         id: plan
         run: |
-          terraform plan -detailed-exitcode \
-            -var-file="environments/${{ matrix.environment }}/terraform.tfvars" \
-            -out=drift_plan.tfplan 2>&1 | tee plan_output.txt
-          echo "exit_code=$?" >> $GITHUB_OUTPUT
-          
-      - name: Alert on Drift
-        if: steps.plan.outputs.exit_code == '2'
-        uses: slackapi/slack-github-action@v1
-        with:
-          channel-id: '#data-platform-alerts'
-          slack-message: |
-            🚨 *Terraform Drift Detected* — ${{ matrix.environment }}
-            Resources have changed outside of IaC.
-            Plan output: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # 0 = no change, 1 = error, 2 = drift. Read Terraform's own code, never a pipe's.
+          code=0
+          terraform -chdir=$STACK plan -input=false -lock=false -detailed-exitcode \
+            -var environment=${{ matrix.environment }} > plan.txt 2>&1 || code=$?
+          cat plan.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -ne 1 ]
 ```
+
+> **Corrected 2026-12.** The earlier version piped the plan into `tee` and then read `$?`, which is the exit code of `tee`. It was always 0, so the drift alert could never fire. Any team that copied it should treat DE-01 evidence from that period as untested.
+
+**What this check does not see.** A plan compares code with the objects already in Terraform state. An object created by hand was never in state, so the plan stays clean. Audit AU-01 in `04_DE_Auditing_Guide.md` finds those. Zero drift can only be claimed when both checks pass.
 
 ---
 
