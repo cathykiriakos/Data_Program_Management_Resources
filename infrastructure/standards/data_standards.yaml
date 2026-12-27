@@ -26,6 +26,15 @@ required_tags: [data_classification, domain, owner, environment, cost_center, pr
 
 retention_days: {dev: 1, staging: 7, prod: 90}   # Snowflake Time Travel; above 1 needs Enterprise Edition
 
+# Shared objects, one copy per Snowflake account (stacks/snowflake_account). The database
+# name must also be listed in naming.platform_databases.
+snowflake_governance:
+  database: GOVERNANCE
+  tag_schema: TAGS
+  policy_schema: POLICIES
+  tagger_role: PII_TAGGERS              # may set pii_type; granted to every write role
+  retention_days: 90                    # not tied to an environment
+
 masking:
   reader_group: pii_readers             # sees clear text on both platforms
   snowflake:                            # one policy per data type; Snowflake matches on type

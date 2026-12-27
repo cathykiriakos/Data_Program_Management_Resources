@@ -3,8 +3,8 @@ environment: staging
 platforms: [snowflake, databricks]
 
 warehouses:
-  TRANSFORM: {size: SMALL, auto_suspend: 120, monthly_credits: 60, domain: OPERATIONS, owner: data-engineering, cost_center: CC-1042, project: core-platform, description: "dbt and pipeline transformations"}
-  BI: {size: XSMALL, auto_suspend: 60, monthly_credits: 60, domain: OPERATIONS, owner: bi-coe, cost_center: CC-1043, project: core-platform, description: "Dashboard and report queries"}
+  TRANSFORM: {size: SMALL, auto_suspend: 120, monthly_credits: 60, domain: OPERATIONS, owner: data-engineering, cost_center: CC-1042, project: core-platform, users: [finance_pipeline], description: "dbt and pipeline transformations"}
+  BI: {size: XSMALL, auto_suspend: 60, monthly_credits: 60, domain: OPERATIONS, owner: bi-coe, cost_center: CC-1043, project: core-platform, users: [finance_engineers, finance_analysts, bi_service], description: "Dashboard and report queries"}
 
 domains:
   FINANCE:

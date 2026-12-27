@@ -51,6 +51,7 @@ locals {
       auto_suspend    = w.auto_suspend
       monthly_credits = w.monthly_credits
       description     = w.description
+      users           = w.users
       tags = {
         data_classification = "INTERNAL"
         domain              = "DOMAIN_${w.domain}"
@@ -64,7 +65,10 @@ locals {
   }
 
   schema_names = flatten([for c in local.containers : keys(c.schemas)])
-  principals   = flatten([for c in local.containers : concat(c.readers, c.writers)])
+  principals = concat(
+    flatten([for c in local.containers : concat(c.readers, c.writers)]),
+    flatten([for w in local.warehouses : w.users]),
+  )
 
   # Tags whose values are closed lists. The others (owner, cost_center, project) are free text.
   governed_tags = {
@@ -106,6 +110,10 @@ output "standards" {
   precondition {
     condition     = alltrue([for w in local.warehouses : contains(try(local.std.warehouse.allowed_sizes[local.env], []), w.size)])
     error_message = "Warehouse size is not allowed in ${local.env}."
+  }
+  precondition {
+    condition     = alltrue([for w in local.warehouses : length(w.users) > 0])
+    error_message = "Every warehouse needs at least one role under users, or nobody can run queries on it."
   }
   precondition {
     condition     = alltrue([for w in local.warehouses : w.auto_suspend > 0 && w.auto_suspend <= local.std.warehouse.max_auto_suspend_seconds])

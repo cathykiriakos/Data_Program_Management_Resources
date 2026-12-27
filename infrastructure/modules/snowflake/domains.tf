@@ -1,5 +1,14 @@
 # One database per domain and layer, with schemas, access roles and tags.
+# Needs the shared tags and roles from stacks/snowflake_account to exist first.
 locals {
+  gov = var.standards.snowflake_governance
+
+  # Built from names, so the values are known at plan time and tools/plan_policy.py can
+  # prove tag coverage before anything is applied.
+  tag_ids = {
+    for t in var.standards.required_tags : t => format("\"%s\".\"%s\".\"%s\"", local.gov.database, local.gov.tag_schema, upper(t))
+  }
+
   schemas = merge([
     for key, c in var.containers : {
       for schema, description in c.schemas : "${key}.${upper(schema)}" => {
@@ -125,4 +134,12 @@ resource "snowflake_grant_account_role" "members" {
 
   role_name        = snowflake_account_role.access[each.value.access_role].name
   parent_role_name = each.value.member # functional role, provisioned by the identity team
+}
+
+# Lets pipelines set pii_type on the columns they create, which is what triggers masking.
+resource "snowflake_grant_account_role" "tagger" {
+  for_each = { for role, r in local.access_roles : role => r if endswith(role, "_WRITE") }
+
+  role_name        = local.gov.tagger_role
+  parent_role_name = snowflake_account_role.access[each.key].name
 }

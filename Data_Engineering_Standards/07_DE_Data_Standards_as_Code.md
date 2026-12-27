@@ -3,7 +3,7 @@
 
 **Document Owner:** Data Engineering Lead
 **Domain:** Data Engineering
-**Version:** 1.0 | **Last Updated:** 2026-12
+**Version:** 1.1 | **Last Updated:** 2026-12
 **Classification:** Internal, Program Standard
 **Review Cycle:** Semi-annual, and on every major provider release
 
@@ -79,10 +79,12 @@ infrastructure/
 │   └── prod.yaml
 ├── modules/
 │   ├── standards/              # Reads both files, rejects bad config
-│   ├── snowflake/
+│   ├── snowflake/              # Per environment: databases, warehouses, access
+│   ├── snowflake_account/      # Per account: tags, masking policies, PII roles
 │   └── databricks/
 ├── stacks/
 │   ├── vocabulary/             # Databricks governed tags: one per account
+│   ├── snowflake_account/      # Snowflake tags and masking: one per account
 │   └── platform/               # Everything else: one state per environment
 ├── sql/                        # Mask functions the provider cannot create
 └── examples/workflows/         # Deploy and drift pipelines to copy
@@ -164,12 +166,16 @@ Set `pii_type` only on columns that hold PII. Any value masks the column, so the
 ```hcl
 resource "snowflake_tag" "pii_type" {
   database               = snowflake_database.governance.name
-  schema                 = snowflake_schema.governance["TAGS"].name
+  schema                 = snowflake_schema.governance[local.gov.tag_schema].name
   name                   = "PII_TYPE"
   ordered_allowed_values = var.governed_tags["pii_type"]
   masking_policies       = [for p in snowflake_masking_policy.pii : p.fully_qualified_name]
 }
 ```
+
+Tags and policies belong to the account, so they live in `stacks/snowflake_account` with their own state. If each environment created them, two environments in one account would fight over the same objects.
+
+Setting a tag needs `APPLY` on the tag as well as ownership of the table. The role `PII_TAGGERS` holds that right and every write role receives it, so dbt can tag what it builds. The same right lets a pipeline remove a tag, which removes the mask. The dbt test in section 2 and audit AU-02 are the checks for that.
 
 **Databricks.** One attribute-based (ABAC) policy per catalog and mask function covers every current and future table.
 
@@ -202,6 +208,7 @@ resource "databricks_policy_info" "pii_mask" {
 |---|---|---|
 | Who receives privileges | Access roles `{DB}_READ` and `{DB}_WRITE` | Account groups |
 | Who receives access roles | Functional roles named in `config/` | Not applicable |
+| Who can run queries | Roles listed under `users` for each warehouse, through `{WAREHOUSE}_USE` | Cluster policy permission, set by hand for now |
 | New tables | Future grants on tables and views | Inherited from the catalog |
 | Hand-made grants | Managed-access schemas stop object owners granting | `databricks_grants` is authoritative and removes them on the next apply |
 
@@ -229,6 +236,8 @@ Example of a blocked change:
 [DS-07] databricks_grants.quick_fix: grant to 'account users' is not allowed
 plan_policy: 3 blocking, 0 waived, 10 rules checked
 ```
+
+Some values are only known after apply. If a grant's recipient or privileges are unknown, the gate blocks it, because the value could turn out to be `PUBLIC`.
 
 Exit code 0 means clean or waived, 1 means blocked, and 2 means the input could not be read. A gate that cannot read its input must never pass.
 
@@ -270,7 +279,7 @@ Plan (read-only identity) ── policy gate ── evidence saved ── approv
 | Topic | Rule |
 |---|---|
 | What is applied | The exact plan file that was reviewed. Never plan again at apply time |
-| Environments | One state per environment, one stack. Select with config and backend settings, never with `-target` |
+| Environments | One state per environment, plus one per account for shared objects. Select with config and backend settings, never with `-target` |
 | State location | Remote, encrypted, versioned. Azure Storage locks with blob leases. S3 uses `use_lockfile` |
 | State access | Treat state as sensitive. Only the pipeline identities can read it |
 | Sign-in | Workload identity federation. No stored passwords or keys. Both providers support it |
@@ -356,8 +365,9 @@ Renaming a live database breaks every consumer. Import it under its current name
 - The code is validated against Snowflake provider 2.25.0 and Databricks provider 1.149.0 with mocked providers. It has not been applied to a live account. Run it in a sandbox first.
 - The Databricks provider has no resource for SQL functions. `infrastructure/sql/databricks_mask_functions.sql` must run before the platform stack.
 - Databricks mask functions here cover string and date columns. A PII column of another type needs its own function and an entry in `data_standards.yaml`.
-- Functional roles and account groups must exist before the first apply.
-- The first platform apply on a new Snowflake account needs an existing warehouse, because the provider reads tag references through one.
+- Functional roles and account groups must exist before the first apply. The exception is `PII_READERS` in Snowflake, which the account stack creates.
+- On Databricks, two permissions are still set by hand: Assigner on the `pii_type` tag policy for writer groups, and use of the cluster policy.
+- The first apply on a new Snowflake account needs an existing warehouse, because the provider reads tag references through one.
 - The gate checks tags on databases, catalogs, and warehouses. Column tags are checked in dbt.
 
 **Decisions the owners must make.** The library's own standards disagree on these points. The code follows the Data Engineering version, and each one is a value in YAML.

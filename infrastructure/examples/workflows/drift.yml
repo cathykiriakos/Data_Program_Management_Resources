@@ -13,7 +13,6 @@ permissions:
   issues: write
 
 env:
-  STACK: infrastructure/stacks/platform
   ARM_USE_OIDC: "true"
   SNOWFLAKE_AUTHENTICATOR: WORKLOAD_IDENTITY
   SNOWFLAKE_WORKLOAD_IDENTITY_PROVIDER: OIDC
@@ -30,9 +29,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [dev, staging, prod]
+        include:
+          - {environment: dev, stack: platform, args: "-var environment=dev"}
+          - {environment: staging, stack: platform, args: "-var environment=staging"}
+          - {environment: prod, stack: platform, args: "-var environment=prod"}
+          # Masking policies and tags live here. Add one line per Snowflake account.
+          - {environment: snowflake-account, stack: snowflake_account, args: ""}
     environment: ${{ matrix.environment }}-plan
     env:
+      STACK: infrastructure/stacks/${{ matrix.stack }}
       ARM_CLIENT_ID: ${{ vars.ARM_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.ARM_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.ARM_SUBSCRIPTION_ID }}
@@ -58,7 +63,7 @@ jobs:
           # 0 = no change, 1 = error, 2 = drift. Read Terraform's own code, never a pipe's.
           code=0
           terraform -chdir=$STACK plan -input=false -lock=false -detailed-exitcode \
-            -var environment=${{ matrix.environment }} > plan.txt 2>&1 || code=$?
+            ${{ matrix.args }} > plan.txt 2>&1 || code=$?
           cat plan.txt
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" -ne 1 ]
